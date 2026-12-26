@@ -275,6 +275,9 @@
       const NAME_PREFIX = 'XP';
       const FIXED_CHANNEL = 1;
       const COMPANY_NAME = 'شركة تيما للاستيراد والتصدير';
+      const COMPANY_SUB = 'مستلزمات السيارات';
+      const QR_NAMES = ['timasup_qr.png', 'timasup_qr.jpg', 'timasup_qr.jpeg', 'timasup_qr.webp', 'timasup_qr.PNG', 'timasup_qr.JPG'];
+      let QR_IMG = null;
       const IS_ANDROID = /Android/i.test(navigator.userAgent);
       const FEED_BEFORE_CUT = IS_ANDROID ? 0 : 120; // تغذية قبل القطع (الأندرويد: بدون)
       const MIN_PAPER_H = IS_ANDROID ? 0 : 700; // حد أدنى لطول الورقة
@@ -880,21 +883,30 @@
         'Logo.png',
         'Logo.jpg',
       ];
-      const logoPromise = (async function () {
-        for (const n of LOGO_NAMES) {
+      async function loadFirst(names) {
+        for (const n of names) {
           const im = await new Promise((res) => {
             const i = new Image();
             i.onload = () => res(i);
             i.onerror = () => res(null);
             i.src = n + '?t=' + Date.now();
           });
-          if (im && im.width) {
-            LOGO_INFO = '✔ الشعار اتحمّل (' + n + ')';
-            return im;
-          }
+          if (im && im.width) return im;
         }
-        LOGO_INFO = '✖ الشعار مش موجود: ارفع logo.png جنب print.html';
         return null;
+      }
+      // بيحمّل الشعار والـ QR مع بعض قبل رسم الإيصال
+      const logoPromise = (async function () {
+        const [logo, qr] = await Promise.all([
+          loadFirst(LOGO_NAMES),
+          loadFirst(QR_NAMES),
+        ]);
+        QR_IMG = qr;
+        LOGO_INFO =
+          (logo ? '✔ الشعار اتحمّل' : '✖ الشعار مش موجود: ارفع logo.png جنب print.html') +
+          ' | ' +
+          (qr ? '✔ الـ QR اتحمّل' : '✖ الـ QR مش موجود: ارفع timasup_qr.png جنب print.html');
+        return logo;
       })();
 
       // ---------- رسم الإيصال (3 أنواع منفصلة) ----------
@@ -910,7 +922,7 @@
         const M = 12;
         const cv = document.createElement('canvas');
         cv.width = W;
-        cv.height = Math.max(1200, extraH || 1600);
+        cv.height = Math.max(1200, extraH || 1600) + 600; // مساحة للهيدر والـ QR
         const ctx = cv.getContext('2d');
         ctx.fillStyle = '#fff';
         ctx.fillRect(0, 0, cv.width, cv.height);
@@ -1078,15 +1090,60 @@
           ctx.fillStyle = '#000';
           state.y += s + 28;
         }
-        function drawLogo(logo) {
-          if (!(logo && logo.width)) return;
-          const maxW = 280,
-            maxH = 130;
-          const k = Math.min(maxW / logo.width, maxH / logo.height, 1.5);
-          const w = Math.round(logo.width * k),
+        // الهيدر: اللوجو فوق على الشمال وجنبه الاسم بالإنجليزي
+        function header(logo) {
+          let x = M,
+            h = 0;
+          if (logo && logo.width) {
+            const k = Math.min((W * 0.36) / logo.width, 130 / logo.height, 1.5);
+            const w = Math.round(logo.width * k);
             h = Math.round(logo.height * k);
-          ctx.drawImage(logo, Math.round((W - w) / 2), state.y, w, h);
-          state.y += h + 10;
+            ctx.drawImage(logo, M, state.y, w, h);
+            x += w + 14;
+          }
+          const lines = ['TIMA', 'Import & Export'];
+          const maxW = W - M - x;
+          let big = 46,
+            small = 30;
+          font(small, true);
+          while (small > 16 && ctx.measureText(lines[1]).width > maxW) {
+            small -= 1;
+            big = Math.round(small * 1.5);
+            font(small, true);
+          }
+          const th = big + small + 8;
+          const top = state.y + Math.max(0, Math.round((h - th) / 2));
+          ctx.save();
+          try {
+            ctx.direction = 'ltr';
+          } catch (e) {}
+          ctx.textAlign = 'left';
+          font(big, true);
+          ctx.fillText(lines[0], x, top);
+          font(small, true);
+          ctx.fillText(lines[1], x, top + big + 8);
+          ctx.restore();
+          state.y += Math.max(h, th + 6) + 14;
+          center(COMPANY_NAME, 28, true);
+          center(COMPANY_SUB, 25, true);
+        }
+        // آخر حاجة في الإيصال: عبارة المتابعة وتحتها الـ QR
+        function qrBlock() {
+          if (!(QR_IMG && QR_IMG.width)) return;
+          gap(2);
+          line('dashed');
+          center('لمتابعة صفحاتنا وأحدث عروضنا', 24, true);
+          center('يرجى مسح الكود بكاميرا موبايلك', 22, false);
+          center('وخليك دايمًا أول من يعرف كل جديد', 22, false);
+          gap(6);
+          const size = Math.min(260, Math.round(W * 0.55));
+          const k = size / Math.max(QR_IMG.width, QR_IMG.height);
+          const w = Math.round(QR_IMG.width * k),
+            h = Math.round(QR_IMG.height * k);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(QR_IMG, Math.round((W - w) / 2), state.y, w, h);
+          ctx.imageSmoothingEnabled = true;
+          state.y += h + 14;
         }
         function contacts() {
           gap(4);
@@ -1105,7 +1162,8 @@
           gap,
           line,
           bar,
-          drawLogo,
+          header,
+          qrBlock,
           contacts,
           num,
         };
@@ -1116,8 +1174,7 @@
           1700 + items.length * 320 + (r.payments || []).length * 70,
         );
         const h = drawHelpers(state);
-        h.drawLogo(logo);
-        h.center(COMPANY_NAME, 28, true);
+        h.header(logo);
         h.gap(6);
         h.bar('فاتورة مبيعات', 28);
         h.row('رقم الفاتورة:', '#' + r.number, 28, true);
@@ -1188,14 +1245,14 @@
         h.gap(6);
         h.line('dashed');
         h.center('شكراً لتعاملكم معنا', 26, true);
+        h.qrBlock();
         h.gap(TAIL_GAP); // فراغ صغير تحت الكلمة
         return finishCanvas(state);
       }
       function renderCollection(r, logo) {
         const state = makeCanvas(1200);
         const h = drawHelpers(state);
-        h.drawLogo(logo);
-        h.center(COMPANY_NAME, 28, true);
+        h.header(logo);
         h.gap(6);
         h.bar('فاتورة تحصيل', 28);
         h.row('رقم الفاتورة:', '#' + r.number, 28, true);
@@ -1238,6 +1295,7 @@
         h.gap(6);
         h.line('dashed');
         h.center('شكراً لتعاملكم معنا', 26, true);
+        h.qrBlock();
         h.gap(TAIL_GAP);
         return finishCanvas(state);
       }
@@ -1251,8 +1309,7 @@
           1500 + items.length * 90 + methodKeys.length * 50,
         );
         const h = drawHelpers(state);
-        h.drawLogo(logo);
-        h.center(COMPANY_NAME, 28, true);
+        h.header(logo);
         h.gap(6);
         h.bar('جرد العربية', 28);
         h.row('المندوب:', h.iso(r.rep || ''), 26, true);
@@ -1298,6 +1355,7 @@
         h.gap(6);
         h.line('dashed');
         h.center('شكراً لتعاملكم معنا', 26, true);
+        h.qrBlock();
         h.gap(TAIL_GAP); // فراغ صغير تحت الكلمة
         return finishCanvas(state);
       }
