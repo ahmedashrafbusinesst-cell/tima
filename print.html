@@ -1135,15 +1135,8 @@
           ctx.fillText(lines[1], x, top + big + 8);
           ctx.restore();
           state.y += Math.max(h, th + 6) + 14;
-          // الاسم كله في سطر واحد: الخط بيصغر لحد ما يدخل في عرض الورقة
-          const full = COMPANY_NAME + ' ' + COMPANY_SUB;
-          let fs = 30;
-          font(fs, true);
-          while (fs > 12 && ctx.measureText(full).width > W - 2 * M)
-            font(--fs, true);
-          ctx.textAlign = 'center';
-          ctx.fillText(full, W / 2, state.y);
-          state.y += fs + 10;
+          center(COMPANY_NAME, 28, true);
+          center(COMPANY_SUB, 25, true);
         }
         // آخر حاجة في الإيصال: عبارة المتابعة وتحتها الـ QR
         function qrBlock() {
