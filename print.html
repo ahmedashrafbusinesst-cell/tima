@@ -274,9 +274,16 @@
     <script>
       const NAME_PREFIX = 'XP';
       const FIXED_CHANNEL = 1;
-      const COMPANY_NAME = 'شركة تيما للاستيراد والتصدير';
+      const COMPANY_NAME = 'شركة تيما للاستيراد وتصدير';
       const COMPANY_SUB = 'مستلزمات السيارات';
-      const QR_NAMES = ['timasup_qr.png', 'timasup_qr.jpg', 'timasup_qr.jpeg', 'timasup_qr.webp', 'timasup_qr.PNG', 'timasup_qr.JPG'];
+      const QR_NAMES = [
+        'timasup_qr.png',
+        'timasup_qr.jpg',
+        'timasup_qr.jpeg',
+        'timasup_qr.webp',
+        'timasup_qr.PNG',
+        'timasup_qr.JPG',
+      ];
       let QR_IMG = null;
       const IS_ANDROID = /Android/i.test(navigator.userAgent);
       const FEED_BEFORE_CUT = IS_ANDROID ? 0 : 120; // تغذية قبل القطع (الأندرويد: بدون)
@@ -903,9 +910,13 @@
         ]);
         QR_IMG = qr;
         LOGO_INFO =
-          (logo ? '✔ الشعار اتحمّل' : '✖ الشعار مش موجود: ارفع logo.png جنب print.html') +
+          (logo
+            ? '✔ الشعار اتحمّل'
+            : '✖ الشعار مش موجود: ارفع logo.png جنب print.html') +
           ' | ' +
-          (qr ? '✔ الـ QR اتحمّل' : '✖ الـ QR مش موجود: ارفع timasup_qr.png جنب print.html');
+          (qr
+            ? '✔ الـ QR اتحمّل'
+            : '✖ الـ QR مش موجود: ارفع timasup_qr.png جنب print.html');
         return logo;
       })();
 
@@ -1124,8 +1135,15 @@
           ctx.fillText(lines[1], x, top + big + 8);
           ctx.restore();
           state.y += Math.max(h, th + 6) + 14;
-          center(COMPANY_NAME, 28, true);
-          center(COMPANY_SUB, 25, true);
+          // الاسم كله في سطر واحد: الخط بيصغر لحد ما يدخل في عرض الورقة
+          const full = COMPANY_NAME + ' ' + COMPANY_SUB;
+          let fs = 30;
+          font(fs, true);
+          while (fs > 12 && ctx.measureText(full).width > W - 2 * M)
+            font(--fs, true);
+          ctx.textAlign = 'center';
+          ctx.fillText(full, W / 2, state.y);
+          state.y += fs + 10;
         }
         // آخر حاجة في الإيصال: عبارة المتابعة وتحتها الـ QR
         function qrBlock() {
